@@ -11,6 +11,7 @@
 # v 1.2 applied v1.3 Template, code designs, Powershell 7 ready, au2mator 4.0
 # v 2.0 Migrated to Code Template V 2.0 (au2mator Hook, a2m_ variables, KeyVault/Stored/Other authentication,
 #       multi language mails via Graph API or SMTP, multi language end user texts, log levels)
+# v 2.1 Bugfixes: Enable-ADAccount with -ErrorAction Stop, no AD lookup inside the catch block
 #
 # Init Release: 03.02.2020
 # Last Update: 07.12.2026
@@ -1020,7 +1021,7 @@ Write-au2matorLog -Type DEBUG -Text "TargetUserLanguage: $TargetUser_Language"
 
 Write-au2matorLog -Type INFO -Text "Try to enable AD Computer"
 try {
-    Enable-ADAccount -Identity $c_Computer -Confirm:$false
+    Enable-ADAccount -Identity $c_Computer -Confirm:$false -ErrorAction Stop # Fix v2.1: -ErrorAction Stop so errors reach the catch block
     Write-au2matorLog -Type INFO -Text "Computer enabled"
 
     $Placeholders = @{ Computer = $((Get-ADComputer -identity $c_Computer).Name) }
@@ -1032,7 +1033,8 @@ catch {
     Write-au2matorLog -Type ERROR -Text "Not able to enable Computer"
     Write-au2matorLog -Type ERROR -Text "$($_.Exception.Message)"
 
-    $Placeholders = @{ Computer = $((Get-ADComputer -identity $c_Computer).Name); Error = $_.Exception.Message }
+    # Fix v2.1: use the input value in the catch block, a new AD lookup could throw again (no mail, no return)
+    $Placeholders = @{ Computer = $c_Computer; Error = $_.Exception.Message }
     $a2m_au2matorReturn = Get-EndUserText -Language $TargetUser_Language -Key "Failed" -Type au2matorReturn -Placeholders $Placeholders
     $a2m_AdditionalHTML = Get-EndUserText -Language $TargetUser_Language -Key "Failed" -Type AdditionalHTML -Placeholders $Placeholders
     $a2m_Status = "ERROR"
